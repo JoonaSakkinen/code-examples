@@ -1,0 +1,126 @@
+package test.homework2;
+
+import static java.lang.Character.toUpperCase;
+import java.util.Locale;
+
+public class Course {
+    private String name;
+    private String courseCode;
+    private Character courseBase;
+    private int courseType;
+    private int period;
+    private double credits;
+    private boolean numericGrade;
+
+    public Course() {
+        
+    }
+
+    public Course(String name, final int code, Character courseBase, final int type, final int period, final double credits, boolean numericGrade) {
+        setName(name);
+        setCourseCode(code, courseBase);
+        setCourseType(type);
+        setPeriod(period);
+        setCredits(credits);
+        this.numericGrade = numericGrade;
+    }
+
+    public Course(Course course) {
+        if (course != null) {
+            setName(course.name);
+            this.courseCode = course.courseCode;
+            setCourseType(course.courseType);
+            setPeriod(course.period);
+            setCredits(course.credits);
+            this.numericGrade = course.numericGrade;
+            this.courseBase = course.courseBase;
+        }
+    }
+
+    public String getName() {
+        return this.name;
+    }
+
+    public void setName(String name) {
+        if (name != null && !name.isEmpty()) {
+            this.name = name;
+        } else {
+            if(this.name == null || this.name.isEmpty()){
+                this.name = ConstantValues.NO_TITLE;
+            }
+        }
+    }
+
+    public String getCourseTypeString() {
+        if(this.courseType == ConstantValues.OPTIONAL) {
+            return "Optional";
+        } else {
+            return "Mandatory";
+        }
+    }
+
+    public int getCourseType() {
+        return this.courseType;
+    }
+
+    public void setCourseType(final int type) {
+        if (type == ConstantValues.OPTIONAL || type == ConstantValues.MANDATORY) {
+            this.courseType = type;
+        }
+    }
+
+    public String getCourseCode() {
+        return this.courseCode;
+    }
+
+    public void setCourseCode(final int courseCode, Character courseBase) {
+        courseBase = toUpperCase(courseBase);
+        if ((courseCode > 0 && courseCode < 1000000) && (courseBase == 'A' || courseBase == 'P' || courseBase == 'S')) {
+            this.courseCode = courseCode + String.valueOf(courseBase);
+            this.courseBase = courseBase;
+        }
+    }
+
+    public Character getCourseBase() {
+        return this.courseBase;
+    }
+
+    public int getPeriod() {
+        return this.period;
+    }
+
+    public void setPeriod(final int period) {
+        if (period >= ConstantValues.MIN_PERIOD && period <= ConstantValues.MAX_PERIOD) {
+            this.period = period;
+        }
+    }
+
+    public double getCredits() {
+        return this.credits;
+    }
+
+    private void setCredits(final double credits) {
+        if (credits >= ConstantValues.MIN_CREDITS && credits <= ConstantValues.MAX_COURSE_CREDITS) {
+            this.credits = credits;
+        }
+    }
+
+    public boolean isNumericGrade() {
+        return this.numericGrade;
+    }
+
+    public void setNumericGrade(boolean numericGrade) {
+        this.numericGrade = numericGrade;
+    }
+
+    public String toString() {
+        return String.format(Locale.US, 
+            "[%s (%.2f cr), \"%s\". %s, period: %d.]",
+            this.courseCode,
+            this.credits,
+            this.name,
+            getCourseTypeString(),
+            this.period
+        );
+    }
+}

@@ -1,0 +1,323 @@
+    # TKJ-harjoitustyö 2024 Fibonacci
+    # Joona Säkkinen, 2409557, joona.sakkinen@student.oulu.fi
+    # 
+    # Thoughts: 
+    # 
+    # Code runs as expected, it produces the results as per given task. With more time and effort I could have optimized it to use even fewer instructions.
+    # But for now and for this project, this should be good enough. Even with slightly bigger numbers, the total instructions used for 5 consecutive numbers stays under 30 000.
+    #
+    # I decided to not use memory stack for storing register values for improved performance. 
+    # Not storing values reduces the overall number of instructions used since many of the values remains unchanged over different subroutines.
+    # But in the very end I ran out of registers. I decided use 2 adresses from the memory to store important long-term information.
+    # I could have also made better distinction of utility registers and registers which would hold information for more long term. 
+    # 
+    # Measuring the length of the value would have improved square root algorithm efficiency. I could have optimized the initial bit variable size and saved some instructions there.
+    # I could have optimized multiplying algorithm by splitting the multiplication process in smaller pieces, which would have allowed me to use bitshifting to left. 
+    # I had an idea of being able to shift the value by one byte simply by reading the value from the memory with an offset.
+    # For optimizing I was mostly using common sense trying to minimize number of instructions required. Both when planning ahead before beginning the coding process,
+    # but also when deciding details in different smaller situations while coding. There is still plenty of room to optimize more. However, most of the benefits
+    # in optimizing are realized in situations, where the code is repeated the most, in loops and in frequently used subroutines.
+    # For example, I applied optimization of not unnecessarily checking second condition for perfect square, if the first one was already true.
+    #
+    # Use of AI:
+    # As using AI was allowed on this course, ChatGPT 4o mini was used in the very beginning to speed up the writing process and to get good idea of how much detail is expected in commenting the code.
+    # ChatGPT couldn't create what I asked and insisted using x86 instructions. But I got some idea about the sructure and commenting. I edited the code to use y86 instructions and made it do what I actually wanted it to do.
+    # 
+    # Here is the feed I used, I basically tried to tell it the whole algorithm which I designed for shifting binaries to right: "Hello, I want to create some assembly code for y86-64 instruction set. 
+    # We only have addq subq, andq, xorq arithmetic operations at our disposal. Lets write a code, I am using A,B,C,D,E,F,G etc. to communicate which variable I am talking about, but in the code you can just select any register to use for a given alphabet. 
+    # Lets use normal convention to start with registers which are usually used first. We use registers for variables and we have placed number 3865 in A and B, this value is put in two registers, so that we can modify B, but then later restore its initial value, 
+    # by replacing modified value by A, I will tell when this will be done. We have subset mask, initially full of zeroes except first bit is 1, this is in C, and we have number 2 in D. We want to read through the binary of 3865 with a loop, 
+    # in the loop we always first put the register A value to register B, then we use andq operation with that subset mask C and 
+    # value of B, destination of the operation is B, then with each time we go through the loop we increase the mask so that when we do the andq operation, we end up showing the next bit value of the binary of the B, we run the loop until we reach the end of the binary value of 3865. 
+    # While we are going through the A binary and each of its bits from small to big, we are also writing binary information to another variable E in the register by using the addq to add number equal to that isolated bit if its not 0. 
+    # Essentially we are rewriting that binary bit by bit to another register/variable by using this loop. In addition we want to skip as many bits as there is value in D from the beginning when we are re-writing this 3865 to E. 
+    # So in result we should end up getting a value in E which is 3865 bit shifted to right by the amount of D. You may add additional variables in order to complete the goal of this code."
+    #
+    # I discontinued the use of AI at that point as information from course material remained more useful. I also found educational videos rom youtube. It became obvious, that y86-64 is almost entirely used for teaching.
+    
+# Main program, Code starts here:
+   
+main:
+    irmovq 0x700,%r13       # r13 is the register used for storing memory address of the given tested numbers.
+    irmovq 0x500, %rsp
+    
+    irmovq $0x1, %rcx       # Mask with 0x1 in register C
+    irmovq $0x1, %rsi       # Mask with 0x1 in register D
+    
+    irmovq $8, %r14         # Using this register in reading subroutine as off-set for memory increment. Used elsewhere - not simultaneously.
+    irmovq $1, %r9          # Useful global variable value of 1 for multiple purposes. Increment, decrement.
+    
+# Reading subroutine to go through the numbers in the memory.
+
+reading:
+    mrmovq (%r13),%r8        # Moving next number to register from memory
+    andq %r8,%r8             # Checks if the number in register is zero
+    je ending                # If next memory address doesn't contain 0, continues reading
+    irmovq $0, %rax          # using rax to stroe 0 value temporarily
+    rmmovq %rax, 8(%rdx)     # Zeroing the counter in memory. This adress is used to count if one/two of perfect squares detected as per given method
+    call fibonacci_number    # Moving to checker to check if the number belongs to fibonacci
+    irmovq $8, %r14          # Putting off-set value of 8 in the register to use for reading next value from memory
+    addq %r14,%r13           # Calculating next memory address
+    jmp reading
+
+# Fibonacci_number - main subroutine to check if the number is in fibonacci series. 
+# This could have been done with more subroutines to make it more readable, but jumps would mean worse performance.
+
+fibonacci_number:
+    rrmovq %r8, %r10           # Copying value to r10 for multiplying - Making ready
+    rrmovq %r8, %r11           # Copying value to r11 for multiplying - Making ready
+    rrmovq %r8, %r12           # Copying value to r12 for multiplying - Making ready
+    call multiply              # Calculating x*x
+    rrmovq %r11, %r10          # Refreshing r10 with the new value for multiplying
+    irmovq $5, %r12            # Refreshing new count for multiplying with 5
+    call multiply              # Calculating (x*x)*5
+    irmovq 0x600, %rdx         # Putting variable saving memory address in the register
+    rmmovq %r11, (%rdx)        # Writing the new value to store there in the memory
+    irmovq $4, %rdx            # Using rdx as temporary utility register to hold constant of 4
+    addq %rdx, %r11            # Adding 4 to our result as per given method (isPerfectSquare(5*x*x + 4))
+    rrmovq %r11, %rdi          # Moving value to rdi register to be processed by squareroot subroutine
+    call squareroot            # Calling squareroot subroutine
+    irmovq 0x600, %rdx         # Putting variable saving memory address in the register
+    mrmovq (%rdx), %rbx        # Reading the old value from the memory to rbx register
+    irmovq $4, %rdx            # Using rdx as temporary utility register to hold constant of 4
+    addq %rdx, %rbx            # Adding 4 to our result to as per given method (isPerfectSquare(5*x*x + 4)), Values are updated after registers were used for other subroutines.
+    rrmovq %r10, %r8           # Moving squared result to %r8
+    rrmovq %r8, %r10           # Copying value to r10 for multiplying - Making ready
+    rrmovq %r8, %r11           # Copying value to r11 for multiplying - Making ready
+    rrmovq %r8, %r12           # Copying value to r12 for multiplying - Making ready
+    call multiply              # Calling multiplying subroutine - for testing (s*s == x)
+    subq %rbx, %r11            # Checking if first option results in perfect square (s*s == x)
+    je increment_result_variable # If equals 0, is perfect square, counts in memory.
+    irmovq $8, %rdx            # Going from +4 to -4, subtract by 8, saving temporarily in register
+    subq %rdx, %rbx            # Executing substraction - isPerfectSquare(5*x*x - 4) that 5*x*x is fetched from memory, was calculated before and saved.
+    rrmovq %rbx, %rdi          # Moving value to rdi register to be processed by squareroot subroutine
+    call squareroot            # Calling squareroot subroutine
+    irmovq 0x600, %rdx         # Putting variable saving memory address in the register
+    mrmovq (%rdx), %rbx        # Reading the old value from the memory to rbx register
+    irmovq $4, %rdx            # Using rdx as temporary utility register to hold constant of 4
+    subq %rdx, %rbx            # Subtracting 4 to from result as per given method (isPerfectSquare(5*x*x - 4))
+    rrmovq %r10, %r8           # Moving squared result to %r8
+    rrmovq %r8, %r10           # Copying value to r10 for multiplying - Making ready
+    rrmovq %r8, %r11           # Copying value to r11 for multiplying - Making ready
+    rrmovq %r8, %r12           # Copying value to r12 for multiplying - Making ready
+    call multiply              # Calling multiplying subroutine - for testing (s*s == x)
+    subq %rbx, %r11            # Checking if second option results in perfect square (s*s == x)
+    je increment_result_variable # If equals 0, is perfect square, counts in memory.
+    irmovq 0x600, %rdx         # Putting variable saving memory address in the register
+    mrmovq 8(%rdx), %rax       # Getting that count variable from memory.
+    andq %rax, %rax            # Checking if the count is 0.
+    je ending                  # If count is 0, goes to ending and ands the program - Non-Fibonacci number found.
+    ret                        # Returns to reading numbers from memory to fetch next number to test.
+    
+# Ending - fetches the last number from the memory into rax and ends the program.     
+ending:
+    mrmovq (%r13),%rax
+    halt
+
+
+# This increments the count in results variable in the memory to keep up if perfect squareroot occured.
+increment_result_variable:
+    irmovq 0x600, %rdx
+    mrmovq 8(%rdx), %rax
+    addq %r9, %rax
+    rmmovq %rax, 8(%rdx)
+    ret
+
+
+# Slightly optimized multiplying formula
+multiply:
+    # Initialize registers for the operation
+    # We assume that the inputs are already in the following registers:
+    # %r12 and %r11
+
+    irmovq $0, %rax             # Initializing end result variable
+    irmovq $0x1, %rcx          # Mask with 0x1 in register D
+    irmovq $1, %r9
+    irmovq $0, %r10
+    irmovq $0, %r8
+    rrmovq %r11, %rdx
+    rrmovq %r12, %r14
+    
+    
+# Loop to process each bit
+multiloop:
+    # Step 1: AND operation with the mask
+    
+    rrmovq %r14, %r12
+    
+    subq %rcx, %r12            # Checks if bit mask is bigger than initial value
+    jl multiplingdone                    # If reading bitmask is greater than A, everything was multiplied, we're done.
+    addq %rcx, %r12            # IF we are not done yet, restore A value.
+
+    # Step 2: Copy A (B) to B
+    rrmovq %rdx, %r11         # Restore A value to B (B = A)
+
+    # Step 3: AND operation with the mask in C
+    andq %rcx, %r12           # B = B & C (isolates the current bit)
+
+    # Step 4: If the result is non-zero, add the value of the isolated bit to F
+    jle skip_multi_add               # If result is zero, skip adding
+    andq %r8, %r8
+    jne adder
+    addq %r11, %rax
+    jmp skip_multi_add
+adder:
+    addq %r11, %r11
+    subq %r9, %r10
+    jg adder
+    addq %r11, %rax
+
+    rrmovq %r8, %r10
+    
+skip_multi_add:
+
+    addq %rcx, %rcx            # C = C + C (equivalent to shifting left by 1)
+    addq %r9, %r8
+    addq %r9, %r10
+
+    # Jumping back to beginning of the loop
+    jmp multiloop                   # simple jump
+
+multiplingdone:
+    irmovq $0x1, %rcx       # Mask with 0x1 in register C
+    rrmovq %rax, %r11
+    ret
+    
+
+# Subroutine: squareroot
+squareroot:
+    # Initialize registers for the operation
+    # We assume that the "num" which square root we are calculating, is already in %rdi register.
+    
+    irmovq $4294967296, %r11   # Saving "bit" value of operation 1 << 32 directly into register.
+    rrmovq %r11, %r10          # We are temporarily using "res" variable register to hold copy of "bit"
+    irmovq $0, %r8             # Making sure shifting result variable is 0. Allows use outside of this subroutine.
+bitshifting:
+    andq %r8, %r8              # Testing if r8 has been calculated yet, if shifting has been done.
+    cmovne %r8, %r10
+    cmovne %r8, %r11
+    subq %rdi, %r11            # Subtract 'num' (%rdi) from 'bit' (%r11)
+    jle bitshift_end           # Jump to bitshift_end if 'bit' <= 'num' (i.e., result is non-positive)
+    rrmovq %r10, %r11
+    
+    rrmovq %r11, %rax          # initializing value for right bitshift subroutine
+    irmovq $2, %rdx            # initializing shift amount for right bitshift subroutine
+    irmovq $0, %r14
+    jmp bit_shift_right        # Shift 'bit' (%r11) right by 2 (bit >>= 2)
+bitshift_end:
+    rrmovq %r10, %r11          # Restore value after comparison
+    irmovq $0, %r10            # End of bitshifting, initializing "res" after borrowing
+
+while_loop_start:
+    andq %r11, %r11            # Checking if bit is zero
+    je while_loop_end          # Ending loop if bit is zero
+    
+    irmovq $0, %rax            # Using %rax temporarily to hold values to subtract
+    addq %r10, %rax
+    addq %r11, %rax
+    
+    subq %rdi, %rax
+    jle condition_true
+    # Condition False
+    rrmovq %r10, %rax          # initializing value for right bitshift subroutine
+    irmovq $1, %rdx            # initializing shift amount for right bitshift subroutine
+    irmovq $1, %r14
+    jmp bit_shift_right        # Shift 'res' (%r10) right by 1 (res >>= 1)
+back_to_false:
+    rrmovq %r8, %r10
+    rrmovq %r11, %rax          # initializing value for right bitshift subroutine
+    irmovq $2, %rdx            # initializing shift amount for right bitshift subroutine
+    irmovq $3, %r14
+    jmp bit_shift_right        # Shift 'bit' (%r11) right by 2 (bit >>= 2)
+    jmp last_part
+condition_true:
+    # Condition True
+    subq %r10, %rdi
+    subq %r11, %rdi
+    
+    rrmovq %r10, %rax          # initializing value for right bitshift subroutine
+    irmovq $1, %rdx            # initializing shift amount for right bitshift subroutine
+    irmovq $2, %r14
+    jmp bit_shift_right        # Shift 'bit' (%r11) right by 2 (bit >>= 2)
+back_to_true:
+    rrmovq %r8, %r10
+    addq %r11, %r10
+    
+    rrmovq %r11, %rax          # initializing value for right bitshift subroutine
+    irmovq $2, %rdx            # initializing shift amount for right bitshift subroutine
+    irmovq $3, %r14
+    jmp bit_shift_right        # Shift 'bit' (%r11) right by 2 (bit >>= 2)
+    
+last_part:    
+    rrmovq %r8, %r11
+    jmp while_loop_start
+while_loop_end:
+    rrmovq %r10, %rcx
+    irmovq $8, %r14            # This variable can be re-used as reading off-set outside of square root subroutine.
+    ret
+    
+
+# Subroutine: bit_shift_right
+# Using letters to hopefully make comments more readable.
+# A = value(input)
+# B = value(input)
+# C = 0x1  (mask for reading, input)
+# D = 0x1  (mask for writing, input)
+# E = x    (shift amount, input)
+# F = 0    (final result, output in r8)
+
+bit_shift_right:
+    # Initialize registers for the operation
+    # We assume that the inputs are already in the following registers:
+    # %rax = A, %rbx = B, %rcx = C, %rsi = D, %rdx = E
+
+    irmovq $0, %r8             # Initializing end result variable
+    
+    # Off-set start of the reading by the shift value of E
+    # Bitshifting is assumed to be done with shift variables E >= 1
+set_off:
+    addq %rcx, %rcx            # Shifts reading bit mask forward
+    subq %r9, %rdx             # Decrementing shifting count
+    jne set_off                # If E > 0, continue shifting the reading mask forward
+    
+    # Loop to process each bit in A (B)
+loop:
+    # Step 1: AND operation with the mask in C
+    subq %rcx, %rax            # Checks if reading bit mask is more than initial number A
+    jl done                    # If reading bitmask is greater than A, everything is copied, we're done.
+    addq %rcx, %rax            # IF we are not done yet, restore A value.
+
+    # Step 2: Copy A (B) to B
+    rrmovq %rax, %rbx          # Restore A value to B (B = A)
+
+    # Step 3: AND operation with the mask in C
+    andq %rcx, %rbx            # B = B & C (isolates the current bit)
+
+    # Step 4: If the result is non-zero, add the value of the isolated bit to F
+    jle skip_add               # If result is zero, skip adding
+    addq %rsi, %r8             # Add value of isolated bit (C) to F as D(bit-shifted C)
+
+skip_add:
+    # Step 5, 6: Double the masks C and D (shift left by 1) by adding them to themselves
+    addq %rsi, %rsi            # D = D + D (equivalent to shifting left by 1)
+    addq %rcx, %rcx            # C = C + C (equivalent to shifting left by 1)
+
+    # Jumping back to beginning of the loop
+    jmp loop                   # simple jump
+
+done:
+    # Final result is in %r8 (F)
+    addq %rcx, %rax            # Restoring original A value before returning.
+    irmovq $0x1, %rcx       # Mask with 0x1 in register C
+    irmovq $0x1, %rsi       # Mask with 0x1 in register D
+    
+    andq %r14, %r14
+    je bitshifting
+    subq %r9, %r14
+    subq %r9, %r14            # Using %r14 for condition code
+    jl back_to_false          # Conditioned return jumps
+    je back_to_true           # To make jump back to different locations
+    jg last_part              # Possible, 4 possible options.
+    
+.pos 0x700
+array:
